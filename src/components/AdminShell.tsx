@@ -28,6 +28,7 @@ const GROUPS: { label: string; links: readonly [string, string][] }[] = [
       ["/media", "Images"],
       ["/team", "Team"],
       ["/case-studies", "Case studies"],
+      ["/blogs", "Blog"],
       ["/solutions", "Solutions"],
     ],
   },
