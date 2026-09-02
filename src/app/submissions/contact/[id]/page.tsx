@@ -2,9 +2,21 @@
 
 import { AdminShell } from "@/components/AdminShell";
 import { api } from "@/lib/api";
+import { CONTACT_FIELDS } from "@/lib/submission-fields";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+
+function formatValue(key: string, value: unknown): string {
+  if (value == null) return "—";
+  if (key === "created_at" && (typeof value === "string" || typeof value === "number")) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return date.toLocaleString();
+  }
+  if (typeof value === "string") return value.trim() || "—";
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "—";
+}
 
 export default function ContactDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,15 +35,15 @@ export default function ContactDetailPage() {
       <h1>Contact submission</h1>
       {error ? <p className="flash err">{error}</p> : null}
       {row ? (
-        <div className="card">
-          {(["name", "email", "company", "role", "problem", "created_at", "message_id"] as const).map(
-            (key) => (
-              <p key={key}>
-                <strong>{key}</strong>
-                <div>{String(row[key] ?? "")}</div>
+        <div className="sub-card">
+          {CONTACT_FIELDS.map((field) => (
+            <div className="sub-row" key={field.key}>
+              <p className="sub-label">{field.label}</p>
+              <p className={`sub-value${field.key === "problem" ? " sub-value--pre" : ""}`}>
+                {formatValue(field.key, row[field.key])}
               </p>
-            ),
-          )}
+            </div>
+          ))}
         </div>
       ) : (
         <p className="muted">Loading…</p>
