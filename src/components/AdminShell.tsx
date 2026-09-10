@@ -15,6 +15,14 @@ const GROUPS: { label: string; links: readonly [string, string][] }[] = [
     ],
   },
   {
+    label: "Newsletters",
+    links: [
+      ["/newsletters/subscribed", "Subscribed"],
+      ["/newsletters/unsubscribed", "Unsubscribed"],
+      ["/newsletters/send", "Send newsletter"],
+    ],
+  },
+  {
     label: "Website",
     links: [
       ["/pages", "Pages"],
