@@ -7,11 +7,22 @@ import { useEffect, useState } from "react";
 
 type PageRow = { slug: string; title: string; updated_at: string };
 
+function pagePath(slug: string): string {
+  if (slug === "home") return "/";
+  if (slug === "founder") return "/about/founder";
+  if (slug === "newsletter") return "/";
+  return `/${slug}`;
+}
+
 const HINT: Record<string, string> = {
-  home: "Homepage hero, sections, and buttons",
+  home: "Homepage hero, sections, and the insights block",
+  blog: "Blog listing heading, intro, and search listing",
+  newsletter: "Homepage newsletter bar — words, buttons, and tips",
+  unsubscribe: "Unsubscribe page messages",
   "how-it-works": "How it works page",
   proof: "Proof page intro — case stories are under Case studies",
   about: "About page — photos are under Team",
+  founder: "About the founder page — story, photos, and buttons",
   solutions: "Solutions intro — cards are under Solutions",
   "ai-capabilities": "AI Capabilities page",
   contact: "Contact page words and form labels",
@@ -43,7 +54,7 @@ export default function PagesIndex() {
             <p className="panel__title">{r.slug === "home" ? "Home" : r.title}</p>
             <h3>{r.title}</h3>
             <span className="muted">{HINT[r.slug] || `/${r.slug}`}</span>
-            <span className="tile__path">/{r.slug === "home" ? "" : r.slug}</span>
+            <span className="tile__path">{pagePath(r.slug)}</span>
           </Link>
         ))}
       </div>

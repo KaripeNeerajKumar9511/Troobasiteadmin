@@ -106,6 +106,8 @@ function pLabel(cls: string, n: Record<string, number>): string {
   if (hasClass(cls, "metric__l")) return bump("mlabel", "Metric label");
   if (hasClass(cls, "metric__v")) return bump("mval", "Metric");
   if (hasClass(cls, "tr-label")) return bump("label", "Section label");
+  if (hasClass(cls, "eyebrow")) return bump("eye", "Eyebrow");
+  if (hasClass(cls, "note")) return bump("note2", "Note");
   if (hasClass(cls, "meta")) return bump("meta", "Note");
   if (hasClass(cls, "case__tag")) return bump("ctag", "Case tag");
   if (hasClass(cls, "app__finding")) return bump("find", "Finding");
@@ -223,7 +225,12 @@ export function extractSnippets(html: string): Snippet[] {
 
     if (m[7] != null) {
       const cls = classOf(m[6] || "");
-      if (!hasClass(cls, "btn") && !hasClass(cls, "link") && !hasClass(cls, "cases-card")) {
+      if (
+        !hasClass(cls, "btn") &&
+        !hasClass(cls, "link") &&
+        !hasClass(cls, "textlink") &&
+        !hasClass(cls, "cases-card")
+      ) {
         continue;
       }
       if (hasClass(cls, "cases-card")) continue;
@@ -347,7 +354,171 @@ export function extractSnippets(html: string): Snippet[] {
     });
   }
 
+  if (/\bclass="[^"]*\bfounder\b/.test(html)) {
+    extractFounderSnippets(source, push, n);
+  }
+
   return out;
+}
+
+function extractFounderSnippets(
+  source: string,
+  push: (s: Snippet) => void,
+  n: Record<string, number>,
+) {
+  const bump = (key: string, label: string) => {
+    n[key] = (n[key] || 0) + 1;
+    return n[key] === 1 ? label : `${label} ${n[key]}`;
+  };
+
+  const markRe = /<(strong|b|small|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = markRe.exec(source))) {
+    const inner = m[2];
+    if (/<(strong|b|small|blockquote|div|p|h[1-4])\b/i.test(inner)) continue;
+    const text = strip(inner);
+    if (!text || text.length < 2) continue;
+    const tag = m[1].toLowerCase();
+    push({
+      id: `fx-${(n.fx = (n.fx || 0) + 1)}`,
+      kind: "text",
+      label:
+        tag === "blockquote"
+          ? bump("quote", "Quote")
+          : tag === "small"
+            ? bump("small", "Detail")
+            : bump("em", "Highlight"),
+      originalInner: inner,
+      text,
+    });
+  }
+
+  const textRe =
+    /<div class="(?:identity|stat|chips|row(?: hot)?|bar-label|signature|credential|crumb)"[^>]*>([\s\S]*?)<\/div>/gi;
+  while ((m = textRe.exec(source))) {
+    const block = m[0];
+    const inner = m[1] || "";
+    if (/class="identity"/.test(block) || /class="stat"/.test(block) || /class="chips"/.test(block) || /class="row(?:\s|")/.test(block) || /class="bar-label"/.test(block) || /class="signature"/.test(block)) {
+      const spanRe = /<span\b[^>]*>([\s\S]*?)<\/span>/gi;
+      let sm: RegExpExecArray | null;
+      while ((sm = spanRe.exec(inner))) {
+        const text = strip(sm[1]);
+        if (!text || text.length < 2) continue;
+        push({
+          id: `fs-${n.fs = (n.fs || 0) + 1}`,
+          kind: "text",
+          label: bump("fspan", "Label"),
+          originalInner: sm[1],
+          text,
+        });
+      }
+      continue;
+    }
+
+    if (/class="credential"/.test(block)) {
+      const lead = inner.replace(/<br\s*\/?>[\s\S]*$/i, "");
+      const text = strip(lead);
+      if (text && text.length >= 2) {
+        push({
+          id: `fc-${n.fc = (n.fc || 0) + 1}`,
+          kind: "text",
+          label: bump("cred", "Credential"),
+          originalInner: lead,
+          text,
+        });
+      }
+      continue;
+    }
+
+    if (/class="crumb"/.test(block)) {
+      const link = inner.match(/<a\b([^>]*)>([\s\S]*?)<\/a>/i);
+      if (link) {
+        const text = strip(link[2]);
+        if (text) {
+          push({
+            id: `fcrumb-${n.fcrumb = (n.fcrumb || 0) + 1}`,
+            kind: "button",
+            label: "Breadcrumb link",
+            originalInner: link[2],
+            originalHref: attr(`a ${link[1]}`, "href"),
+            text,
+            href: attr(`a ${link[1]}`, "href"),
+          });
+        }
+      }
+      const rest = strip(inner.replace(/<a\b[^>]*>[\s\S]*?<\/a>/i, ""));
+      if (rest) {
+        const raw = inner.replace(/<a\b[^>]*>[\s\S]*?<\/a>/i, "");
+        push({
+          id: `fcrumbt-${n.fcrumbt = (n.fcrumbt || 0) + 1}`,
+          kind: "text",
+          label: "Breadcrumb",
+          originalInner: raw,
+          text: rest,
+        });
+      }
+    }
+  }
+
+  const steps = source.match(/<div class="steps"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/i)
+    || source.match(/<div class="steps"[^>]*>([\s\S]*?)<\/div>/i);
+  if (steps) {
+    const stepRe = /<div\b[^>]*>([\s\S]*?)<\/div>/gi;
+    let sm: RegExpExecArray | null;
+    while ((sm = stepRe.exec(steps[1]))) {
+      const body = sm[1].replace(/<b\b[^>]*>[\s\S]*?<\/b>/i, "");
+      const text = strip(body);
+      if (!text || text.length < 2) continue;
+      push({
+        id: `fst-${(n.fst = (n.fst || 0) + 1)}`,
+        kind: "text",
+        label: bump("step", "Step"),
+        originalInner: body,
+        text,
+      });
+    }
+  }
+
+  const bigRe = /<div class="big"[^>]*>([\s\S]*?)<\/div>/gi;
+  while ((m = bigRe.exec(source))) {
+    const em = m[1].match(/<em\b[^>]*>([\s\S]*?)<\/em>/i);
+    if (em) {
+      const text = strip(em[1]);
+      if (text) {
+        push({
+          id: `fbig-${n.fbig = (n.fbig || 0) + 1}`,
+          kind: "text",
+          label: "Result highlight",
+          originalInner: em[1],
+          text,
+        });
+      }
+    }
+    const lead = strip(m[1].replace(/<em\b[^>]*>[\s\S]*?<\/em>/i, " "));
+    if (lead) {
+      const raw = m[1].replace(/<em\b[^>]*>[\s\S]*?<\/em>/i, "");
+      push({
+        id: `fbigl-${n.fbigl = (n.fbigl || 0) + 1}`,
+        kind: "text",
+        label: "Result",
+        originalInner: raw,
+        text: lead,
+      });
+    }
+  }
+
+  const numRe = /<b class="n"[^>]*>([\s\S]*?)<\/b>/gi;
+  while ((m = numRe.exec(source))) {
+    const text = strip(m[1]);
+    if (!text) continue;
+    push({
+      id: `fn-${n.fn = (n.fn || 0) + 1}`,
+      kind: "text",
+      label: bump("cardn", "Card value"),
+      originalInner: m[1],
+      text,
+    });
+  }
 }
 
 export function applySnippets(html: string, snippets: Snippet[]): string {

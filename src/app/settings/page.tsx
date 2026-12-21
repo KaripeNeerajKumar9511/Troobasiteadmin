@@ -5,11 +5,18 @@ import { ImageField } from "@/components/ImageField";
 import { api } from "@/lib/api";
 import { useEffect, useState } from "react";
 
+type NavChild = {
+  label: string;
+  href: string;
+  current?: string;
+};
+
 type NavItem = {
   label: string;
   href: string;
   current?: string;
   mobileLabel?: string;
+  children?: NavChild[];
 };
 
 type FooterLink = { label: string; href: string; external?: boolean };
@@ -162,6 +169,67 @@ export default function SettingsPage() {
                 }}
               />
             </div>
+            {(item.children || []).map((child, ci) => (
+              <div className="grid-2" key={`${child.href}-${ci}`}>
+                <div className="field">
+                  <label>Dropdown text</label>
+                  <input
+                    value={child.label}
+                    onChange={(e) => {
+                      const nav = [...data.nav];
+                      const children = [...(item.children || [])];
+                      children[ci] = { ...child, label: e.target.value };
+                      nav[i] = { ...item, children };
+                      setData({ ...data, nav });
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label>Dropdown link</label>
+                  <input
+                    value={child.href}
+                    onChange={(e) => {
+                      const nav = [...data.nav];
+                      const children = [...(item.children || [])];
+                      children[ci] = { ...child, href: e.target.value };
+                      nav[i] = { ...item, children };
+                      setData({ ...data, nav });
+                    }}
+                  />
+                </div>
+                <button
+                  className="btn danger"
+                  type="button"
+                  onClick={() => {
+                    const nav = [...data.nav];
+                    nav[i] = {
+                      ...item,
+                      children: (item.children || []).filter((_, j) => j !== ci),
+                    };
+                    setData({ ...data, nav });
+                  }}
+                >
+                  Remove dropdown link
+                </button>
+              </div>
+            ))}
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                const nav = [...data.nav];
+                nav[i] = {
+                  ...item,
+                  children: [
+                    ...(item.children || []),
+                    { label: "New dropdown link", href: "/" },
+                  ],
+                };
+                setData({ ...data, nav });
+              }}
+            >
+              Add dropdown link
+            </button>
           </article>
         ))}
         <button
